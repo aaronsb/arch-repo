@@ -10,7 +10,7 @@ license=('LicenseRef-Proprietary')
 
 # Fingerprint of "Anthropic Claude Code Release Signing <security@anthropic.com>",
 # cross-checked against four independent sources on 2026-08-12: the published
-# install docs, downloads.claude.ai/claude-desktop/key.asc, the InRelease
+# install docs, downloads.claude.ai/claude-desktop/key.asc, the apt index
 # signature itself, and the key embedded in the .deb's own postinst.
 _fpr='31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE'
 
@@ -53,15 +53,17 @@ conflicts=('claude-desktop' 'claude-desktop-appimage' 'claude-desktop-extra' 'cl
 options=('!strip' '!debug')
 
 source=("${_deb}::${_apt}/pool/main/c/claude-desktop/${_deb}"
-        "InRelease::${_apt}/dists/stable/InRelease"
+        "Release::${_apt}/dists/stable/Release"
+        "Release.gpg::${_apt}/dists/stable/Release.gpg"
         "Packages::${_apt}/dists/stable/main/binary-amd64/Packages"
         'anthropic-release-signing.key')
 
-# InRelease and Packages are re-signed and appended to on every upstream
-# release, so no fixed hash exists; prepare() authenticates them by signature
-# instead. The .deb hash is pinned and additionally re-derived from the signed
+# Release, Release.gpg and Packages are re-signed and appended to on every
+# upstream release, so no fixed hash exists; prepare() authenticates them by
+# signature instead. The .deb hash is pinned and additionally re-derived from the signed
 # index, so a wrong value fails twice.
 sha256sums=('7e381601d86570149643d52e9b89c26575ab12fa788aa41ffdd4cca5b0638cf8'
+            'SKIP'
             'SKIP'
             'SKIP'
             'bd70a5e4a268002704024ceba7f8446024114e94f3f0bdd11c23a9e592be81c6')
@@ -84,18 +86,20 @@ prepare() {
     return 1
   fi
 
-  gpg --homedir "$keyring" --batch --verify InRelease >/dev/null 2>&1 || {
-    echo "==> InRelease signature did not verify" >&2
+  # Anthropic replaced the clearsigned InRelease with Release + Release.gpg
+  # in December 2026; same key, detached signature.
+  gpg --homedir "$keyring" --batch --verify Release.gpg Release >/dev/null 2>&1 || {
+    echo "==> Release signature did not verify" >&2
     return 1
   }
 
-  # InRelease authenticates Packages; Packages authenticates the .deb. Scope the
+  # Release authenticates Packages; Packages authenticates the .deb. Scope the
   # lookup to the SHA256 block — the same filenames recur under SHA512.
   local want
   want=$(awk '/^SHA256:/{s=1;next} /^[A-Za-z][A-Za-z0-9-]*:/{s=0}
-              s && $3=="main/binary-amd64/Packages" && length($1)==64 {print $1; exit}' InRelease)
+              s && $3=="main/binary-amd64/Packages" && length($1)==64 {print $1; exit}' Release)
   if [[ -z $want ]] || ! echo "${want}  Packages" | sha256sum -c --status -; then
-    echo "==> Packages does not match the hash InRelease signs for it" >&2
+    echo "==> Packages does not match the hash Release signs for it" >&2
     return 1
   fi
 
