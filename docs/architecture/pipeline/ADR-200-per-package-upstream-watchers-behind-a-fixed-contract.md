@@ -22,7 +22,7 @@ ways, and no two are close:
 
 | Package | How the current version is found |
 |---|---|
-| `ya-claude` | GPG-signed apt index; version and hash read from `Packages` after `InRelease` verifies |
+| `ya-claude` | GPG-signed apt index; version and hash read from `Packages` after `Release` verifies against `Release.gpg` |
 | `ya-claude-code` | Unsigned `latest` pointer selects a release; a GPG-signed manifest authenticates it |
 | `mlterm-fb` | GitHub *releases* (named `3.9.5`); the git *tags* stopped at `rel-3_9_1`, and the tarball comes from SourceForge |
 | `brother-hl-l3295cdw` | An HTML download page, carrying both the version and an opaque `dlf105748` id the source URL needs |

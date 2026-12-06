@@ -65,8 +65,8 @@ Its build refuses to proceed unless the whole chain holds:
 
 1. The signing key committed at `PKGBUILDs/ya-claude/anthropic-release-signing.key`
    has fingerprint `31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE`.
-2. `InRelease` carries a good signature from that key.
-3. `Packages` matches the hash `InRelease` signs for it.
+2. `Release` carries a good detached signature (`Release.gpg`) from that key.
+3. `Packages` matches the hash `Release` signs for it.
 4. The `.deb` hash pinned in the PKGBUILD equals the one that signed index
    records for this version.
 

@@ -1,26 +1,33 @@
 #!/usr/bin/env bash
 # Everything here is derived from Anthropic's signed index: the new version and
-# its hash are read out of Packages only after InRelease verifies against the key
-# committed beside this script. A bump therefore cannot be forged by whoever
-# answers the HTTP request.
+# its hash are read out of Packages only after Release verifies, by its detached
+# Release.gpg, against the key committed beside this script. A bump therefore
+# cannot be forged by whoever answers the HTTP request.
 . "$(dirname "$0")/../lib/upstream.sh"
 
 APT=https://downloads.claude.ai/claude-desktop/apt/stable
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 
-curl -fsSL -o "$work/InRelease" "$APT/dists/stable/InRelease"
-curl -fsSL -o "$work/Packages"  "$APT/dists/stable/main/binary-amd64/Packages"
+# Anthropic stopped publishing a clearsigned InRelease in December 2026; the
+# index is now Release plus a detached Release.gpg, signed by the same key.
+curl -fsSL -o "$work/Release"     "$APT/dists/stable/Release"
+curl -fsSL -o "$work/Release.gpg" "$APT/dists/stable/Release.gpg"
+curl -fsSL -o "$work/Packages"    "$APT/dists/stable/main/binary-amd64/Packages"
 
 export GNUPGHOME="$work/gnupg"; install -dm700 "$GNUPGHOME"
 gpg --batch --quiet --import anthropic-release-signing.key
 FPR=$(gpg --batch --with-colons --fingerprint | awk -F: '/^fpr:/{print $10; exit}')
 test "$FPR" = "31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE"
-gpg --batch --verify "$work/InRelease" >/dev/null 2>&1
+# Exit status alone passes an expired or revoked key's signature; GOODSIG is
+# emitted only when the key is neither, and VALIDSIG names the signing key.
+STATUS=$(gpg --batch --status-fd 1 --verify "$work/Release.gpg" "$work/Release" 2>/dev/null)
+grep -q '^\[GNUPG:\] GOODSIG ' <<<"$STATUS"
+grep -qE "^\[GNUPG:\] VALIDSIG .* $FPR\$" <<<"$STATUS"
 
-# InRelease authenticates Packages; Packages authenticates the .deb. Scope the
+# Release authenticates Packages; Packages authenticates the .deb. Scope the
 # lookup to the SHA256 block — the same filenames recur under SHA512.
 WANT=$(awk '/^SHA256:/{s=1;next} /^[A-Za-z][A-Za-z0-9-]*:/{s=0}
-            s && $3=="main/binary-amd64/Packages" && length($1)==64 {print $1; exit}' "$work/InRelease")
+            s && $3=="main/binary-amd64/Packages" && length($1)==64 {print $1; exit}' "$work/Release")
 test -n "$WANT"
 (cd "$work" && echo "${WANT}  Packages" | sha256sum -c --status -)
 
