@@ -18,7 +18,11 @@ export GNUPGHOME="$work/gnupg"; install -dm700 "$GNUPGHOME"
 gpg --batch --quiet --import anthropic-release-signing.key
 FPR=$(gpg --batch --with-colons --fingerprint | awk -F: '/^fpr:/{print $10; exit}')
 test "$FPR" = "31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE"
-gpg --batch --verify "$work/Release.gpg" "$work/Release" >/dev/null 2>&1
+# Exit status alone passes an expired or revoked key's signature; GOODSIG is
+# emitted only when the key is neither, and VALIDSIG names the signing key.
+STATUS=$(gpg --batch --status-fd 1 --verify "$work/Release.gpg" "$work/Release" 2>/dev/null)
+grep -q '^\[GNUPG:\] GOODSIG ' <<<"$STATUS"
+grep -qE "^\[GNUPG:\] VALIDSIG .* $FPR\$" <<<"$STATUS"
 
 # Release authenticates Packages; Packages authenticates the .deb. Scope the
 # lookup to the SHA256 block — the same filenames recur under SHA512.
