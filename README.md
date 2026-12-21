@@ -110,8 +110,26 @@ the only one that asks whether the hash it pins was ever Anthropic's.
 
 `update.yml` polls the signed index daily and opens a PR when upstream moves;
 the version and hash it writes are read only after the signature verifies.
-`build.yml` builds in an `archlinux` container, gates on `namcap`, then signs
-and publishes the repository as a rolling GitHub Release.
+Pull requests build and lint all packages in Arch containers. On `main`,
+`build.yml` uses `makepkg --packagelist` to identify each expected archive.
+It resolves `pkgver()` for Git sources first and keeps the recipe's `pkgrel`
+so a packaging fix at the same commit gets its own filename.
+
+A published filename keeps its original bytes and detached signature. To
+replace a build, bump `pkgrel`. The publisher checks GitHub's asset digests
+against the signed indexes and uses `repo-add` and `repo-remove` to update
+only changed entries. It uploads new archives before switching the indexes
+and retires superseded archives afterwards. A run with no changes leaves
+the release alone and can still retry AUR publication.
+
+GitHub replaces assets individually. If a metadata upload is interrupted,
+rerun the publisher on current `main`. It can recover from either complete
+signed pair of `.db` and `.files` indexes (short names or `.tar.gz`).
+It stops if neither pair verifies or a referenced archive is missing or has
+the wrong checksum.
+
+Run `python -m unittest discover -s ci` as an unprivileged Arch user to test
+publication with a disposable signing key and local release directory.
 
 CI is part of the trust path — worth stating plainly. It's partly self-limiting:
 verification happens inside the build, so a compromised runner can't swap the

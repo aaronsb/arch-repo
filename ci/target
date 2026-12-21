@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Run as the unprivileged build user, from a single recipe directory.
+set -euo pipefail
+pkg=${PWD##*/}
+
+if [[ $pkg == *-git ]]; then
+    # Resolve pkgver() once, including tags and submodules. Build this same
+    # source tree with -e if needed. makepkg resets pkgrel when it replaces
+    # the placeholder version, losing packaging-only bumps on the same HEAD.
+    rel=$(sed -n 's/^pkgrel=//p' PKGBUILD)
+    [[ $rel =~ ^[0-9]+([.][0-9]+)?$ ]]
+    makepkg -so --noconfirm >&2
+    sed -i "s/^pkgrel=.*/pkgrel=$rel/" PKGBUILD
+fi
+
+# Let makepkg handle epochs, architectures and the configured archive suffix.
+# This repository has one non-debug package per recipe.
+paths=$(makepkg --packagelist)
+target=$(printf '%s\n' "$paths" | sed 's|.*/||' | grep -v -- '-debug-')
+[[ $target != *$'\n'* && $target == "$pkg"-*.pkg.tar.zst ]]
+printf '%s\n' "$target"

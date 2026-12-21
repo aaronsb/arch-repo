@@ -100,10 +100,9 @@ adapt to it.
   expiring stops every package at once, which is why that failure is loud rather
   than degraded.
 - Existing `[clicue]` users must edit `pacman.conf`. There is one.
-- Every bump rebuilds every package, because `publish` reassembles the whole
-  repository database. At thirteen packages including DKMS and Qt builds this
-  becomes the dominant cost, and will need `publish` to merge into the existing
-  database rather than recreate it.
+- GitHub Release assets update individually. The publisher keeps both the
+  short and compressed names for each signed index so an interrupted update
+  can recover from the other copy. See the README for recovery instructions.
 
 ### Neutral
 

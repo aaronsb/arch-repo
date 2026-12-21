@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+target=$(sudo -u builder ../../ci/target)
+echo "$target" > "${PWD##*/}.target"
+if grep -Fq "\"$target\"" <<< "$PUBLISHED"; then
+    echo "Reusing $target"
+    echo "reuse=true" >> "$GITHUB_OUTPUT"
+fi
