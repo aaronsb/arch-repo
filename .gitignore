@@ -32,3 +32,6 @@ repo/
 *.db.tar.gz
 *.files
 *.files.tar.gz
+
+# Local publisher tests
+__pycache__/
